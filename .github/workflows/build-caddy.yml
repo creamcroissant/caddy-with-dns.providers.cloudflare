@@ -17,7 +17,7 @@ on:
         type: string
 
 env:
-  BASE_MODULES: "--with github.com/caddy-dns/cloudflare --with github.com/caddyserver/layer4"
+  BASE_MODULES: "--with github.com/caddy-dns/cloudflare"
 
 jobs:
   check:
@@ -89,8 +89,8 @@ jobs:
       - name: 验证（amd64）
         if: ${{ matrix.goarch == 'amd64' }}
         run: |
-          ./caddy-linux-amd64 list-modules | grep -E 'dns|layer4'
-          echo "✅ DNS + layer4 模块验证通过"
+          ./caddy-linux-amd64 list-modules | grep dns
+          echo "✅ DNS 模块验证通过"
 
       - name: 验证架构（arm64）
         if: ${{ matrix.goarch == 'arm64' }}
@@ -125,7 +125,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.tag }}
-          name: Caddy ${{ steps.tag.outputs.version }} (含 DNS + layer4 模块)
+          name: Caddy ${{ steps.tag.outputs.version }} (含 DNS 模块)
           body: |
             Caddy ${{ steps.tag.outputs.version }} + github.com/caddy-dns/cloudflare + github.com/caddyserver/layer4
 
