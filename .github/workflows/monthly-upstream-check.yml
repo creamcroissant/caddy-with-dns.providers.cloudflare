@@ -1,0 +1,73 @@
+name: Monthly Upstream Version Check
+
+# 每月检查上游 Caddy 最新稳定版并写入 README，顺带提交一次。
+# GitHub 会在仓库连续 60 天没有任何提交后自动禁用所有定时 workflow，
+# 每月一次提交即可让 build-caddy.yml 的每日定时任务保持 active。
+
+on:
+  schedule:
+    - cron: "17 2 1 * *"   # 每月 1 日 02:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: monthly-upstream-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 查询上游最新稳定版
+        id: up
+        run: |
+          set -euo pipefail
+          LATEST=$(curl -sSf https://api.github.com/repos/caddyserver/caddy/releases \
+            | jq -r '[.[] | select(.prerelease==false and .draft==false)] | first.tag_name')
+          if [ -z "$LATEST" ] || [ "$LATEST" = "null" ]; then
+            echo "❌ 无法获取上游版本"
+            exit 1
+          fi
+          echo "上游最新稳定版: $LATEST"
+          echo "latest=$LATEST" >> "$GITHUB_OUTPUT"
+
+      - name: 检查本地是否已构建该版本
+        id: built
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.up.outputs.latest }}-custom"
+          if gh release view "$TAG" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "已有 Release: $TAG"
+            echo "built=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "尚无 Release: $TAG（下一定时构建会产出）"
+            echo "built=no" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 更新 README
+        run: |
+          set -euo pipefail
+          python3 scripts/update-upstream-version.py \
+            --latest "${{ steps.up.outputs.latest }}" \
+            --built "${{ steps.built.outputs.built }}"
+          tail -12 README.md
+
+      - name: 提交并推送
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          if git diff --cached --quiet; then
+            echo "README 无变化，跳过提交"
+          else
+            git commit -m "chore: 上游版本检查 $(date -u '+%Y-%m') → ${{ steps.up.outputs.latest }}"
+            git push
+            echo "✅ 已提交"
+          fi
