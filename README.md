@@ -37,5 +37,5 @@ chmod +x caddy-linux-amd64
 | --- | --- |
 | 上游最新稳定版 | `v2.11.9` |
 | 本地构建状态 | 已构建（`v2.11.9-custom`） |
-| 最后检查时间 | （待 workflow 首次运行） |
+| 最后检查时间 | 2026-12-04 12:53 UTC |
 <!-- upstream-check:end -->
